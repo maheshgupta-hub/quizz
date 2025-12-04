@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Battle - Multiplayer Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes slide-up {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .slide-up { animation: slide-up 0.3s ease-out; }
+        
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+        
+        .dots::after {
+            content: '';
+            animation: dots 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-900 to-indigo-900 min-h-screen text-white">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Login Screen -->
+        <div id="loginScreen" class="text-center">
+            <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl">
+                <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-yellow-400 to-pink-500 bg-clip-text text-transparent">Quiz Battle</h1>
+                <p class="text-xl mb-8 text-gray-300">Compete in real-time quiz battles!</p>
+                
+                <div class="max-w-md mx-auto space-y-4">
+                    <input type="text" id="playerName" placeholder="Enter your name" 
+                        class="w-full px-6 py-4 rounded-xl bg-white/20 border-2 border-white/30 text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 text-lg">
+                    
+                    <select id="playerLevel" 
+                        class="w-full px-6 py-4 rounded-xl bg-white/20 border-2 border-white/30 text-white focus:outline-none focus:border-yellow-400 text-lg">
+                        <option value="1" class="text-gray-900">Level 1 - Beginner</option>
+                        <option value="2" class="text-gray-900">Level 2 - Intermediate</option>
+                        <option value="3" class="text-gray-900">Level 3 - Advanced</option>
+                    </select>
+                    
+                    <button onclick="startMatchmaking()" 
+                        class="w-full px-8 py-4 bg-red-500 rounded-xl font-bold text-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-200">
+                        Find Match
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Matchmaking Screen -->
+        <div id="matchmakingScreen" class="hidden text-center">
+            <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl">
+                <div class="w-32 h-32 mx-auto mb-6 bg-gradient-to-r from-yellow-400 to-pink-500 rounded-full flex items-center justify-center">
+                    <div class="w-24 h-24 bg-purple-900 rounded-full flex items-center justify-center">
+                        <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                </div>
+                <h2 class="text-3xl font-bold mb-4 dots">Searching</h2>
+                <p class="text-xl text-gray-300 mb-2">Level <span id="matchLevel"></span></p>
+                <p class="text-gray-400">Looking for an opponent</p>
+                <button onclick="cancelMatchmaking()" 
+                    class="mt-6 px-6 py-3 bg-red-500 rounded-xl hover:bg-red-600 transition-colors">
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="gameScreen" class="hidden">
+            <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl slide-up">
+                <!-- Game Header -->
+                <div class="flex justify-between items-center mb-6">
+                    <div class="text-center flex-1">
+                        <p class="text-sm text-gray-400">You</p>
+                        <p class="text-xl font-bold" id="player1Name"></p>
+                        <p class="text-3xl font-bold text-green-400" id="player1Score">0</p>
+                    </div>
+                    <div class="text-center px-6">
+                        <p class="text-4xl font-bold">VS</p>
+                    </div>
+                    <div class="text-center flex-1">
+                        <p class="text-sm text-gray-400">Opponent</p>
+                        <p class="text-xl font-bold" id="player2Name"></p>
+                        <p class="text-3xl font-bold text-red-400" id="player2Score">0</p>
+                    </div>
+                </div>
+
+                <!-- Question Progress -->
+                <div class="mb-6">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span>Question <span id="currentQuestion">1</span>/10</span>
+                        <span id="timer" class="font-bold text-yellow-400">Time: 30s</span>
+                    </div>
+                    <div class="w-full bg-white/20 rounded-full h-3">
+                        <div id="progressBar" class="bg-gradient-to-r from-yellow-400 to-pink-500 h-3 rounded-full transition-all duration-300" style="width: 10%"></div>
+                    </div>
+                </div>
+
+                <!-- Question -->
+                <div class="mb-6">
+                    <h3 class="text-2xl font-bold mb-6" id="questionText"></h3>
+                    <div id="answersContainer" class="space-y-3"></div>
+                </div>
+
+                <!-- Status Message -->
+                <div id="statusMessage" class="text-center text-lg font-semibold hidden"></div>
+            </div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="resultsScreen" class="hidden text-center">
+            <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl slide-up">
+                <div id="winnerBadge" class="text-6xl mb-4"></div>
+                <h2 id="resultTitle" class="text-4xl font-bold mb-6"></h2>
+                
+                <div class="grid grid-cols-2 gap-6 mb-8 max-w-md mx-auto">
+                    <div class="bg-white/20 rounded-xl p-4">
+                        <p class="text-sm text-gray-400 mb-1" id="finalPlayer1Name"></p>
+                        <p class="text-3xl font-bold text-green-400" id="finalPlayer1Score"></p>
+                        <p class="text-xs text-gray-400 mt-1" id="finalPlayer1Time"></p>
+                    </div>
+                    <div class="bg-white/20 rounded-xl p-4">
+                        <p class="text-sm text-gray-400 mb-1" id="finalPlayer2Name"></p>
+                        <p class="text-3xl font-bold text-red-400" id="finalPlayer2Score"></p>
+                        <p class="text-xs text-gray-400 mt-1" id="finalPlayer2Time"></p>
+                    </div>
+                </div>
+
+                <button onclick="playAgain()" 
+                    class="px-8 py-4 bg-red-500 rounded-xl font-bold text-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-200">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== API SIMULATION ====================
+        // In production, replace with actual backend endpoints
+        
+        const API = {
+            players: {},
+            matchQueue: {},
+            games: {},
+            
+            // Question bank by level
+            questionBank: {
+                1: [ // Beginner
+                    {q: "What is 2 + 2?", a: ["3", "4", "5", "6"], c: 1},
+                    {q: "What color is the sky?", a: ["Red", "Blue", "Green", "Yellow"], c: 1},
+                    {q: "How many days in a week?", a: ["5", "6", "7", "8"], c: 2},
+                    {q: "What is the capital of France?", a: ["London", "Paris", "Berlin", "Madrid"], c: 1},
+                    {q: "Which animal barks?", a: ["Cat", "Dog", "Bird", "Fish"], c: 1},
+                    {q: "What is 5 x 2?", a: ["8", "10", "12", "15"], c: 1},
+                    {q: "How many legs does a spider have?", a: ["6", "8", "10", "12"], c: 1},
+                    {q: "What comes after Monday?", a: ["Sunday", "Tuesday", "Wednesday", "Thursday"], c: 1},
+                    {q: "What is ice made of?", a: ["Water", "Air", "Fire", "Earth"], c: 0},
+                    {q: "Which is the largest: cat, mouse, elephant?", a: ["Cat", "Mouse", "Elephant", "All equal"], c: 2},
+                    {q: "What shape is a ball?", a: ["Square", "Triangle", "Circle", "Rectangle"], c: 2},
+                    {q: "How many continents are there?", a: ["5", "6", "7", "8"], c: 2},
+                    {q: "What do bees make?", a: ["Milk", "Honey", "Water", "Juice"], c: 1},
+                    {q: "Which is a fruit?", a: ["Carrot", "Apple", "Potato", "Onion"], c: 1},
+                    {q: "What is 10 - 3?", a: ["6", "7", "8", "9"], c: 1}
+                ],
+                2: [ // Intermediate
+                    {q: "What is the chemical symbol for water?", a: ["H2O", "CO2", "O2", "N2"], c: 0},
+                    {q: "Who wrote Romeo and Juliet?", a: ["Dickens", "Shakespeare", "Hemingway", "Austen"], c: 1},
+                    {q: "What is the square root of 144?", a: ["10", "11", "12", "13"], c: 2},
+                    {q: "Which planet is closest to the sun?", a: ["Venus", "Earth", "Mercury", "Mars"], c: 2},
+                    {q: "In which year did WWII end?", a: ["1943", "1944", "1945", "1946"], c: 2},
+                    {q: "What is the speed of light?", a: ["300,000 km/s", "150,000 km/s", "450,000 km/s", "600,000 km/s"], c: 0},
+                    {q: "Who painted the Mona Lisa?", a: ["Picasso", "Van Gogh", "Da Vinci", "Monet"], c: 2},
+                    {q: "What is the capital of Japan?", a: ["Seoul", "Beijing", "Tokyo", "Bangkok"], c: 2},
+                    {q: "How many bones in human body?", a: ["186", "206", "226", "246"], c: 1},
+                    {q: "What is the largest ocean?", a: ["Atlantic", "Indian", "Arctic", "Pacific"], c: 3},
+                    {q: "Who invented the telephone?", a: ["Edison", "Bell", "Tesla", "Franklin"], c: 1},
+                    {q: "What is the smallest prime number?", a: ["0", "1", "2", "3"], c: 2},
+                    {q: "Which gas do plants absorb?", a: ["Oxygen", "Nitrogen", "CO2", "Hydrogen"], c: 2},
+                    {q: "What is the largest mammal?", a: ["Elephant", "Blue Whale", "Giraffe", "Hippo"], c: 1},
+                    {q: "What is 15% of 200?", a: ["20", "25", "30", "35"], c: 2}
+                ],
+                3: [ // Advanced
+                    {q: "What is the Planck constant?", a: ["6.626×10⁻³⁴ J·s", "3.14×10⁻³⁴ J·s", "9.81×10⁻³⁴ J·s", "1.61×10⁻³⁴ J·s"], c: 0},
+                    {q: "Who proved Fermat's Last Theorem?", a: ["Gauss", "Euler", "Wiles", "Riemann"], c: 2},
+                    {q: "What is the half-life of Carbon-14?", a: ["5,730 years", "4,500 years", "6,200 years", "3,800 years"], c: 0},
+                    {q: "Which programming paradigm uses monads?", a: ["OOP", "Functional", "Procedural", "Logic"], c: 1},
+                    {q: "What is Gödel's incompleteness theorem about?", a: ["Physics", "Chemistry", "Mathematics", "Biology"], c: 2},
+                    {q: "Who developed general relativity?", a: ["Newton", "Einstein", "Hawking", "Bohr"], c: 1},
+                    {q: "What is the time complexity of quicksort?", a: ["O(n)", "O(n log n)", "O(n²)", "O(log n)"], c: 1},
+                    {q: "What particle gives objects mass?", a: ["Photon", "Electron", "Higgs Boson", "Neutrino"], c: 2},
+                    {q: "Who coined 'survival of the fittest'?", a: ["Darwin", "Spencer", "Wallace", "Mendel"], c: 1},
+                    {q: "What is the Turing test for?", a: ["Speed", "Intelligence", "Memory", "Power"], c: 1},
+                    {q: "What is Schrödinger's cat about?", a: ["Classical physics", "Quantum superposition", "Biology", "Chemistry"], c: 1},
+                    {q: "What is the Drake equation for?", a: ["Chemistry", "Physics", "Alien life", "Biology"], c: 2},
+                    {q: "Who proved P ≠ NP?", a: ["Cook", "Karp", "Not proven", "Turing"], c: 2},
+                    {q: "What is entropy in thermodynamics?", a: ["Energy", "Disorder", "Temperature", "Pressure"], c: 1},
+                    {q: "What is the Heisenberg principle?", a: ["Relativity", "Uncertainty", "Entropy", "Causality"], c: 1}
+                ]
+            },
+
+            // Player registration/matchmaking
+            findMatch: function(playerId, name, level) {
+                this.players[playerId] = { id: playerId, name, level, status: 'waiting' };
+                
+                if (!this.matchQueue[level]) this.matchQueue[level] = [];
+                
+                // Check for waiting player at same level
+                const waiting = this.matchQueue[level].find(p => p !== playerId);
+                
+                if (waiting) {
+                    // Match found!
+                    this.matchQueue[level] = this.matchQueue[level].filter(p => p !== waiting);
+                    const gameId = `game_${Date.now()}`;
+                    const questions = this.generateQuestions(level);
+                    
+                    this.games[gameId] = {
+                        id: gameId,
+                        players: [playerId, waiting],
+                        questions,
+                        answers: {},
+                        scores: {},
+                        times: {},
+                        startTime: Date.now()
+                    };
+                    
+                    return {
+                        matched: true,
+                        gameId,
+                        opponent: this.players[waiting],
+                        questions
+                    };
+                } else {
+                    // Add to queue
+                    this.matchQueue[level].push(playerId);
+                    return { matched: false };
+                }
+            },
+
+            cancelMatch: function(playerId, level) {
+                if (this.matchQueue[level]) {
+                    this.matchQueue[level] = this.matchQueue[level].filter(p => p !== playerId);
+                }
+                delete this.players[playerId];
+            },
+
+            generateQuestions: function(level) {
+                const bank = this.questionBank[level];
+                const selected = [];
+                const used = new Set();
+                
+                while (selected.length < 10 && selected.length < bank.length) {
+                    const idx = Math.floor(Math.random() * bank.length);
+                    if (!used.has(idx)) {
+                        used.add(idx);
+                        selected.push({...bank[idx], id: selected.length});
+                    }
+                }
+                
+                return selected;
+            },
+
+            submitAnswer: function(gameId, playerId, questionId, answerIdx) {
+                const game = this.games[gameId];
+                if (!game) return { error: 'Game not found' };
+                
+                if (!game.answers[playerId]) game.answers[playerId] = {};
+                if (!game.times[playerId]) game.times[playerId] = {};
+                
+                const question = game.questions[questionId];
+                const isCorrect = answerIdx === question.c;
+                const time = Date.now() - game.startTime;
+                
+                game.answers[playerId][questionId] = { answerIdx, isCorrect, time };
+                game.times[playerId][questionId] = time;
+                
+                if (!game.scores[playerId]) game.scores[playerId] = 0;
+                if (isCorrect) game.scores[playerId]++;
+                
+                return { 
+                    correct: isCorrect, 
+                    score: game.scores[playerId],
+                    correctAnswer: question.c
+                };
+            },
+
+            getResults: function(gameId) {
+                const game = this.games[gameId];
+                if (!game) return { error: 'Game not found' };
+                
+                const [p1, p2] = game.players;
+                const p1Score = game.scores[p1] || 0;
+                const p2Score = game.scores[p2] || 0;
+                
+                // Calculate average response time
+                const p1Times = Object.values(game.times[p1] || {});
+                const p2Times = Object.values(game.times[p2] || {});
+                const p1AvgTime = p1Times.length ? p1Times.reduce((a,b) => a+b, 0) / p1Times.length : 0;
+                const p2AvgTime = p2Times.length ? p2Times.reduce((a,b) => a+b, 0) / p2Times.length : 0;
+                
+                let winner;
+                if (p1Score > p2Score) winner = p1;
+                else if (p2Score > p1Score) winner = p2;
+                else winner = p1AvgTime < p2AvgTime ? p1 : p2; // Tie-breaker: faster avg time
+                
+                return {
+                    winner,
+                    players: {
+                        [p1]: { 
+                            name: this.players[p1].name, 
+                            score: p1Score, 
+                            avgTime: Math.round(p1AvgTime) 
+                        },
+                        [p2]: { 
+                            name: this.players[p2].name, 
+                            score: p2Score, 
+                            avgTime: Math.round(p2AvgTime) 
+                        }
+                    }
+                };
+            }
+        };
+
+        // ==================== GAME STATE ====================
+        let currentPlayer = {
+            id: null,
+            name: '',
+            level: 1
+        };
+        let currentGame = {
+            id: null,
+            questions: [],
+            currentQuestionIdx: 0,
+            opponent: null,
+            timer: null
+        };
+
+        // ==================== UI FUNCTIONS ====================
+        function showScreen(screenId) {
+            ['loginScreen', 'matchmakingScreen', 'gameScreen', 'resultsScreen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function startMatchmaking() {
+            const name = document.getElementById('playerName').value.trim();
+            const level = parseInt(document.getElementById('playerLevel').value);
+            
+            if (!name) {
+                alert('Please enter your name');
+                return;
+            }
+            
+            currentPlayer.id = `player_${Date.now()}`;
+            currentPlayer.name = name;
+            currentPlayer.level = level;
+            
+            showScreen('matchmakingScreen');
+            document.getElementById('matchLevel').textContent = level;
+            
+            // Simulate matchmaking (in real app, this would poll the server)
+            setTimeout(() => {
+                const result = API.findMatch(currentPlayer.id, currentPlayer.name, currentPlayer.level);
+                
+                if (result.matched) {
+                    currentGame.id = result.gameId;
+                    currentGame.questions = result.questions;
+                    currentGame.opponent = result.opponent;
+                    startGame();
+                } else {
+                    // No player found - wait 3 seconds then create bot and continue
+                    setTimeout(() => {
+                        // Create bot player and add to queue
+                        const botId = `bot_${Date.now()}`;
+                        const botName = 'Bot Player';
+                        API.players[botId] = { id: botId, name: botName, level: currentPlayer.level };
+                        
+                        if (!API.matchQueue[currentPlayer.level]) {
+                            API.matchQueue[currentPlayer.level] = [];
+                        }
+                        API.matchQueue[currentPlayer.level].push(botId);
+                        
+                        // Now match with bot
+                        const gameId = `game_${Date.now()}`;
+                        const questions = API.generateQuestions(currentPlayer.level);
+                        
+                        // Remove both from queue
+                        API.matchQueue[currentPlayer.level] = API.matchQueue[currentPlayer.level].filter(
+                            p => p !== currentPlayer.id && p !== botId
+                        );
+                        
+                        API.games[gameId] = {
+                            id: gameId,
+                            players: [currentPlayer.id, botId],
+                            questions,
+                            answers: {},
+                            scores: {},
+                            times: {},
+                            startTime: Date.now()
+                        };
+                        
+                        currentGame.id = gameId;
+                        currentGame.questions = questions;
+                        currentGame.opponent = { id: botId, name: botName, level: currentPlayer.level };
+                        startGame();
+                    }, 3000);
+                }
+            }, 1000);
+        }
+
+        function cancelMatchmaking() {
+            API.cancelMatch(currentPlayer.id, currentPlayer.level);
+            showScreen('loginScreen');
+        }
+
+        function startGame() {
+            showScreen('gameScreen');
+            document.getElementById('player1Name').textContent = currentPlayer.name;
+            document.getElementById('player2Name').textContent = currentGame.opponent.name;
+            document.getElementById('player1Score').textContent = '0';
+            document.getElementById('player2Score').textContent = '0';
+            
+            currentGame.currentQuestionIdx = 0;
+            showQuestion(0);
+            
+            // Simulate opponent playing (for demo)
+            simulateOpponent();
+        }
+
+        function showQuestion(idx) {
+            if (idx >= currentGame.questions.length) {
+                endGame();
+                return;
+            }
+            
+            const question = currentGame.questions[idx];
+            document.getElementById('currentQuestion').textContent = idx + 1;
+            document.getElementById('questionText').textContent = question.q;
+            document.getElementById('progressBar').style.width = ((idx + 1) / 10 * 100) + '%';
+            
+            const container = document.getElementById('answersContainer');
+            container.innerHTML = '';
+            
+            question.a.forEach((answer, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full px-6 py-4 bg-white/20 rounded-xl text-left hover:bg-white/30 transition-all transform hover:scale-105 border-2 border-transparent';
+                btn.textContent = answer;
+                btn.onclick = () => submitAnswer(i);
+                container.appendChild(btn);
+            });
+            
+            // Start timer (30 seconds per question)
+            let timeLeft = 30;
+            const timerEl = document.getElementById('timer');
+            currentGame.timer = setInterval(() => {
+                timeLeft--;
+                timerEl.textContent = `Time: ${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(currentGame.timer);
+                    submitAnswer(-1); // Auto-submit wrong answer
+                }
+            }, 1000);
+        }
+
+        function submitAnswer(answerIdx) {
+            clearInterval(currentGame.timer);
+            
+            const result = API.submitAnswer(
+                currentGame.id, 
+                currentPlayer.id, 
+                currentGame.currentQuestionIdx, 
+                answerIdx
+            );
+            
+            // Show feedback
+            const buttons = document.getElementById('answersContainer').children;
+            for (let i = 0; i < buttons.length; i++) {
+                buttons[i].disabled = true;
+                if (i === result.correctAnswer) {
+                    buttons[i].classList.add('border-green-500', 'bg-green-500/30');
+                } else if (i === answerIdx && !result.correct) {
+                    buttons[i].classList.add('border-red-500', 'bg-red-500/30');
+                }
+            }
+            
+            document.getElementById('player1Score').textContent = result.score;
+            
+            const status = document.getElementById('statusMessage');
+            status.classList.remove('hidden');
+            status.textContent = result.correct ? '✓ Correct!' : '✗ Wrong!';
+            status.className = `text-center text-lg font-semibold ${result.correct ? 'text-green-400' : 'text-red-400'}`;
+            
+            setTimeout(() => {
+                status.classList.add('hidden');
+                currentGame.currentQuestionIdx++;
+                showQuestion(currentGame.currentQuestionIdx);
+            }, 1500);
+        }
+
+        function simulateOpponent() {
+            // Simulate bot answering questions
+            const interval = setInterval(() => {
+                if (currentGame.currentQuestionIdx < currentGame.questions.length) {
+                    const correctness = Math.random() > 0.3; // 70% accuracy
+                    const answerIdx = correctness 
+                        ? currentGame.questions[currentGame.currentQuestionIdx].c 
+                        : Math.floor(Math.random() * 4);
+                    
+                    API.submitAnswer(
+                        currentGame.id,
+                        currentGame.opponent.id,
+                        currentGame.currentQuestionIdx,
+                        answerIdx
+                    );
+                    
+                    const opponentScore = API.games[currentGame.id].scores[currentGame.opponent.id] || 0;
+                    document.getElementById('player2Score').textContent = opponentScore;
+                }
+            }, 3000);
+            
+            setTimeout(() => clearInterval(interval), 35000);
+        }
+
+        function endGame() {
+            showScreen('resultsScreen');
+            
+            const results = API.getResults(currentGame.id);
+            const isWinner = results.winner === currentPlayer.id;
+            
+            document.getElementById('winnerBadge').textContent = isWinner ? '' : '';
+            document.getElementById('resultTitle').textContent = isWinner ? 'You Win!' : 'You Lost!';
+            document.getElementById('resultTitle').className = `text-4xl font-bold mb-6 ${isWinner ? 'text-yellow-400' : 'text-gray-400'}`;
+            
+            const p1Data = results.players[currentPlayer.id];
+            const p2Data = results.players[currentGame.opponent.id];
+            
+            document.getElementById('finalPlayer1Name').textContent = currentPlayer.name;
+            document.getElementById('finalPlayer1Score').textContent = `${p1Data.score}/10`;
+            document.getElementById('finalPlayer1Time').textContent = `Avg: ${(p1Data.avgTime/1000).toFixed(1)}s`;
+            
+            document.getElementById('finalPlayer2Name').textContent = currentGame.opponent.name;
+            document.getElementById('finalPlayer2Score').textContent = `${p2Data.score}/10`;
+            document.getElementById('finalPlayer2Time').textContent = `Avg: ${(p2Data.avgTime/1000).toFixed(1)}s`;
+        }
+
+        function playAgain() {
+            currentGame = {
+                id: null,
+                questions: [],
+                currentQuestionIdx: 0,
+                opponent: null,
+                timer: null
+            };
+            showScreen('loginScreen');
+        }
+    </script>
+</body>
+</html>
